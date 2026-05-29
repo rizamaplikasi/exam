@@ -26,23 +26,44 @@ jobs:
     - name: Install Bubblewrap CLI
       run: npm install -g @bubblewrap/cli
 
+    - name: Download and Setup Android SDK Manually
+      run: |
+        # Membuat folder manual untuk Android SDK yang pasti benar dan terbaca
+        mkdir -p $HOME/android-sdk/cmdline-tools
+        cd $HOME/android-sdk/cmdline-tools
+        
+        # Mengunduh paket Android Command Line Tools resmi dari server Google
+        wget https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip -O cmdline-tools.zip
+        unzip cmdline-tools.zip
+        mv cmdline-tools latest
+        
+        # Menyetujui lisensi SDK Android secara otomatis agar robot tidak berhenti bertanya
+        mkdir -p $HOME/android-sdk/licenses
+        echo -e "2446ae9b6d3896fd2d50854752fd2e01be775c7f\n2882155050b4b2074e22b3924e26ef0c770d375b" > $HOME/android-sdk/licenses/android-sdk-license
+
     - name: Generate Smart Manifest
       run: |
         echo '{"name":"${{ github.event.client_payload.app_name }}","short_name":"${{ github.event.client_payload.app_name }}","start_url":"${{ github.event.client_payload.web_url }}","display":"standalone","background_color":"#121212","theme_color":"#2196F3","icons":[{"src":"https://via.placeholder.com/512.png","sizes":"512x512","type":"image/png"}]}' > dummy_manifest.json
 
     - name: Configure Bubblewrap Paths & Init
       run: |
-        # Membuat file konfigurasi jalur agar Bubblewrap langsung memakai SDK & JDK bawaan server tanpa bertanya lagi
-        mkdir -p ~/.bubblewrap
-        echo "{\"jdkPath\":\"${JAVA_HOME}\",\"androidSdkPath\":\"${ANDROID_SDK_ROOT}\"}" > ~/.bubblewrap/config.json
+        # Mengunci jalur folder JDK dan Android SDK tiruan kita ke konfigurasi Bubblewrap
+        mkdir -p $HOME/.bubblewrap
+        echo "{\"jdkPath\":\"${JAVA_HOME}\",\"androidSdkPath\":\"${HOME}/android-sdk\"}" > $HOME/.bubblewrap/config.json
         
-        # Jalankan init secara langsung tanpa interaksi tanya-jawab
+        # Jalankan inisialisasi tanpa pertanyaan interaktif
         bubblewrap init --manifest=dummy_manifest.json --meta=meta.json || true
-        sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' tweak.json || true
+        
+        # Menyesuaikan Package ID aplikasi sesuai input dari formulir web Anda
+        if [ -f tweak.json ]; then
+          sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' tweak.json || true
+        elif [ -f android-blueprint.json ]; then
+          sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' android-blueprint.json || true
+        fi
 
     - name: Build APK File
       run: |
-        # Build langsung dilewati tanpa tanda tangan digital, tanpa pertanyaan interaktif
+        # Proses perakitan APK final dengan mengabaikan verifikasi tanda tangan digital (untuk testing)
         bubblewrap build --skipSigning
 
     - name: Upload APK ke GitHub Release
