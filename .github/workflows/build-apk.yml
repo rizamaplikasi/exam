@@ -1,0 +1,46 @@
+name: Remote Web To APK Builder Backend
+
+on:
+  repository_dispatch:
+    types: [build_apk]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: 18
+
+    - name: Install Bubblewrap CLI
+      run: npm install -g @bubblewrap/cli
+
+    - name: Generate WebAPK Project
+      run: |
+        # Membuat konfigurasi otomatis menggunakan Bubblewrap dari Google
+        bubblewrap init --manifest="${{ github.event.client_payload.web_url }}/manifest.json" --meta=meta.json || true
+        
+        # Menyesuaikan nama aplikasi dan package ID dari input web Anda
+        sed -i 's/"name":.*/"name": "${{ github.event.client_payload.app_name }}",/' tweak.json || true
+        sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' tweak.json || true
+
+    - name: Build APK File
+      run: |
+        # Mengompilasi menjadi APK asli tanpa tanda tangan digital (untuk testing)
+        bubblewrap build --skipSigning
+
+    - name: Upload APK ke GitHub Release
+      uses: softprops/action-gh-release@v1
+      with:
+        tag_name: v${{ github.run_number }}
+        name: APK Sukses Dibuat #${{ github.run_number }}
+        files: |
+          *.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
