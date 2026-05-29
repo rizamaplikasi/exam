@@ -12,6 +12,12 @@ jobs:
     - name: Checkout Repository
       uses: actions/checkout@v3
 
+    - name: Setup Java JDK 17
+      uses: actions/setup-java@v3
+      with:
+        distribution: 'zulu'
+        java-version: '17'
+
     - name: Setup Node.js
       uses: actions/setup-node@v3
       with:
@@ -22,20 +28,18 @@ jobs:
 
     - name: Generate Smart Manifest
       run: |
-        # Membuat manifest tiruan otomatis jika web target tidak memilikinya
         echo '{"name":"${{ github.event.client_payload.app_name }}","short_name":"${{ github.event.client_payload.app_name }}","start_url":"${{ github.event.client_payload.web_url }}","display":"standalone","background_color":"#121212","theme_color":"#2196F3","icons":[{"src":"https://via.placeholder.com/512.png","sizes":"512x512","type":"image/png"}]}' > dummy_manifest.json
 
     - name: Generate WebAPK Project
       run: |
-        # Memaksa pembuatan project menggunakan manifest buatan kita sendiri agar anti-gagal
-        bubblewrap init --manifest=dummy_manifest.json --meta=meta.json || true
-        
-        # Menyesuaikan package ID dari input web Anda
+        # Mengisi jawaban interaktif secara otomatis agar robot tidak bertanya lagi
+        printf "y\n" | bubblewrap init --manifest=dummy_manifest.json --meta=meta.json || true
         sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' tweak.json || true
 
     - name: Build APK File
       run: |
-        bubblewrap build --skipSigning
+        # Memasukkan argumen yes secara otomatis saat kompilasi build
+        yes | bubblewrap build --skipSigning
 
     - name: Upload APK ke GitHub Release
       uses: softprops/action-gh-release@v1
