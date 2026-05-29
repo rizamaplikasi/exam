@@ -20,18 +20,21 @@ jobs:
     - name: Install Bubblewrap CLI
       run: npm install -g @bubblewrap/cli
 
+    - name: Generate Smart Manifest
+      run: |
+        # Membuat manifest tiruan otomatis jika web target tidak memilikinya
+        echo '{"name":"${{ github.event.client_payload.app_name }}","short_name":"${{ github.event.client_payload.app_name }}","start_url":"${{ github.event.client_payload.web_url }}","display":"standalone","background_color":"#121212","theme_color":"#2196F3","icons":[{"src":"https://via.placeholder.com/512.png","sizes":"512x512","type":"image/png"}]}' > dummy_manifest.json
+
     - name: Generate WebAPK Project
       run: |
-        # Membuat konfigurasi otomatis menggunakan Bubblewrap dari Google
-        bubblewrap init --manifest="${{ github.event.client_payload.web_url }}/manifest.json" --meta=meta.json || true
+        # Memaksa pembuatan project menggunakan manifest buatan kita sendiri agar anti-gagal
+        bubblewrap init --manifest=dummy_manifest.json --meta=meta.json || true
         
-        # Menyesuaikan nama aplikasi dan package ID dari input web Anda
-        sed -i 's/"name":.*/"name": "${{ github.event.client_payload.app_name }}",/' tweak.json || true
+        # Menyesuaikan package ID dari input web Anda
         sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' tweak.json || true
 
     - name: Build APK File
       run: |
-        # Mengompilasi menjadi APK asli tanpa tanda tangan digital (untuk testing)
         bubblewrap build --skipSigning
 
     - name: Upload APK ke GitHub Release
