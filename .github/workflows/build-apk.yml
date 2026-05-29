@@ -30,16 +30,20 @@ jobs:
       run: |
         echo '{"name":"${{ github.event.client_payload.app_name }}","short_name":"${{ github.event.client_payload.app_name }}","start_url":"${{ github.event.client_payload.web_url }}","display":"standalone","background_color":"#121212","theme_color":"#2196F3","icons":[{"src":"https://via.placeholder.com/512.png","sizes":"512x512","type":"image/png"}]}' > dummy_manifest.json
 
-    - name: Generate WebAPK Project
+    - name: Configure Bubblewrap Paths & Init
       run: |
-        # Mengisi jawaban interaktif secara otomatis agar robot tidak bertanya lagi
-        printf "y\n" | bubblewrap init --manifest=dummy_manifest.json --meta=meta.json || true
+        # Membuat file konfigurasi jalur agar Bubblewrap langsung memakai SDK & JDK bawaan server tanpa bertanya lagi
+        mkdir -p ~/.bubblewrap
+        echo "{\"jdkPath\":\"${JAVA_HOME}\",\"androidSdkPath\":\"${ANDROID_SDK_ROOT}\"}" > ~/.bubblewrap/config.json
+        
+        # Jalankan init secara langsung tanpa interaksi tanya-jawab
+        bubblewrap init --manifest=dummy_manifest.json --meta=meta.json || true
         sed -i 's/"packageId":.*/"packageId": "${{ github.event.client_payload.package_id }}",/' tweak.json || true
 
     - name: Build APK File
       run: |
-        # Memasukkan argumen yes secara otomatis saat kompilasi build
-        yes | bubblewrap build --skipSigning
+        # Build langsung dilewati tanpa tanda tangan digital, tanpa pertanyaan interaktif
+        bubblewrap build --skipSigning
 
     - name: Upload APK ke GitHub Release
       uses: softprops/action-gh-release@v1
